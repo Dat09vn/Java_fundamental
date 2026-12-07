@@ -1,0 +1,4 @@
+com/example/kafka/orders/OrderController$CreateOrderRequest.class
+com/example/kafka/orders/OrderServiceApplication.class
+com/example/kafka/orders/KafkaTopicConfiguration.class
+com/example/kafka/orders/OrderController.class
