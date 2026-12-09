@@ -23,25 +23,28 @@ Từ thư mục `kafka_microservices`:
    docker compose up -d
    ```
 
-2. Build toàn bộ module:
+2. Cài parent POM và module dùng chung `event-contract` vào Maven local repository (chỉ cần làm một lần, hoặc khi các POM/module này thay đổi):
 
    ```bash
-   mvn clean package
+   mvn -N install
+   mvn -pl event-contract install -DskipTests
    ```
 
-3. Mở ba terminal và chạy lần lượt các service:
+3. Mở ba terminal và chạy service bằng Spring Boot Maven Plugin:
 
    ```bash
-   java -jar inventory-service/target/inventory-service-1.0.0.jar
-   ```
-
-   ```bash
-   java -jar notification-service/target/notification-service-1.0.0.jar
+   mvn -f inventory-service/pom.xml spring-boot:run
    ```
 
    ```bash
-   java -jar order-service/target/order-service-1.0.0.jar
+   mvn -f notification-service/pom.xml spring-boot:run
    ```
+
+   ```bash
+   mvn -f order-service/pom.xml spring-boot:run
+   ```
+
+Lệnh `spring-boot:run` biên dịch và chạy trực tiếp, không đóng gói executable JAR cho các service. Maven vẫn tạo các file trung gian trong `target/`; những file này được Git bỏ qua.
 
 4. Tạo đơn hàng:
 

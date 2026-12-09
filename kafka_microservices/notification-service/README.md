@@ -25,21 +25,24 @@ Khi bật, listener cố ý ném `IllegalStateException` cho event đó ở mọ
 
 Từ thư mục gốc `kafka_microservices`:
 
-1. Khởi động Kafka và build service:
+1. Khởi động Kafka, rồi cài parent POM và module dùng chung `event-contract` vào Maven local repository (chỉ cần làm một lần, hoặc khi các POM/module này thay đổi):
 
    ```bash
    docker compose up -d kafka
-   mvn -pl notification-service -am package
+  mvn -N install
+  mvn -pl event-contract install -DskipTests
    ```
 
 2. Chạy notification-service với test hook bật:
 
    ```bash
-   java -jar notification-service/target/notification-service-1.0.0.jar \
-     --notification.retry-test.enabled=true
+  mvn -f notification-service/pom.xml spring-boot:run \
+    -Dspring-boot.run.arguments=--notification.retry-test.enabled=true
    ```
 
-   Để chạy bình thường, bỏ tham số trên hoặc đặt `--notification.retry-test.enabled=false`.
+  Để chạy bình thường, bỏ tham số `-Dspring-boot.run.arguments=...`.
+
+  `spring-boot:run` biên dịch và chạy trực tiếp, không đóng gói executable JAR. Maven vẫn tạo các file trung gian trong `target/`; những file này được Git bỏ qua.
 
 3. Mở terminal khác để theo dõi DLQ:
 
