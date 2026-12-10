@@ -5,8 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.http.ResponseEntity;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -21,21 +19,23 @@ public class OrderController {
     private static final String ORDER_CREATED_TOPIC = "orders.created";
 
     private final KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate;
+    private final OrderService orderService;
 
-    public OrderController(KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate) {
+    public OrderController(
+            KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate,
+            OrderService orderService) {
         this.kafkaTemplate = kafkaTemplate;
+        this.orderService = orderService;
     }
 
     @PostMapping
     public CompletableFuture<ResponseEntity<OrderCreatedEvent>> createOrder(
             @Valid @RequestBody CreateOrderRequest request) {
-        var event = new OrderCreatedEvent(
-                UUID.randomUUID().toString(),
+        var event = orderService.createOrder(
                 request.customerId(),
                 request.productId(),
                 request.quantity(),
-                request.unitPrice().multiply(BigDecimal.valueOf(request.quantity())),
-                Instant.now().toString());
+                request.unitPrice());
 
         return kafkaTemplate.send(ORDER_CREATED_TOPIC, event.orderId(), event)
                 .thenApply(result -> ResponseEntity.accepted().body(event));
