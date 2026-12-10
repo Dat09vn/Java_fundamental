@@ -29,15 +29,15 @@ Từ thư mục gốc `kafka_microservices`:
 
    ```bash
    docker compose up -d kafka
-  mvn -N install
-  mvn -pl event-contract install -DskipTests
+   mvn -N install
+   mvn -pl event-contract install -DskipTests
    ```
 
 2. Chạy notification-service với test hook bật:
 
    ```bash
-  mvn -f notification-service/pom.xml spring-boot:run \
-    -Dspring-boot.run.arguments=--notification.retry-test.enabled=true
+   mvn -f notification-service/pom.xml spring-boot:run \
+   -Dspring-boot.run.arguments=--notification.retry-test.enabled=true
    ```
 
   Để chạy bình thường, bỏ tham số `-Dspring-boot.run.arguments=...`.
