@@ -1,6 +1,8 @@
 package com.example.kafka.orders;
 
 import com.example.kafka.events.OrderCreatedEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -10,9 +12,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService {
     private final OrderRepository orderRepository;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
-    public OrderService(OrderRepository orderRepository) {
+    public OrderService(
+            OrderRepository orderRepository,
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper) {
         this.orderRepository = orderRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -30,14 +39,31 @@ public class OrderService {
                 unitPrice.multiply(BigDecimal.valueOf(quantity)),
                 createdAt);
 
-        orderRepository.save(order);
-
-        return new OrderCreatedEvent(
+        var event = new OrderCreatedEvent(
                 order.getOrderId(),
                 order.getCustomerId(),
                 order.getProductId(),
                 order.getQuantity(),
                 order.getTotalAmount(),
                 order.getCreatedAt().toString());
+
+        orderRepository.save(order);
+        outboxEventRepository.save(new OutboxEvent(
+                UUID.randomUUID().toString(),
+                "Order",
+                order.getOrderId(),
+                "OrderCreatedEvent",
+                serialize(event),
+                createdAt));
+
+        return event;
+    }
+
+    private String serialize(OrderCreatedEvent event) {
+        try {
+            return objectMapper.writeValueAsString(event);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Could not serialize order-created event", exception);
+        }
     }
 }

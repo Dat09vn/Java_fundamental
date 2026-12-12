@@ -1,6 +1,6 @@
 # Order Service Database
 
-`order-service` dùng Spring Data JPA để lưu đơn hàng vào Oracle XE trước khi phát event `OrderCreatedEvent` lên Kafka.
+`order-service` dùng transactional outbox để lưu đơn hàng và event `OrderCreatedEvent` trong cùng một transaction Oracle, sau đó phát event sang Kafka bằng background publisher.
 
 ## Cấu trúc dữ liệu
 
@@ -16,7 +16,34 @@ Bảng được quản lý bởi Hibernate:
 | `TOTAL_AMOUNT` | `NUMBER(19,2)` | Tổng tiền |
 | `CREATED_AT` | `TIMESTAMP WITH TIME ZONE` | Thời điểm tạo |
 
-Hibernate dùng `spring.jpa.hibernate.ddl-auto=update` nên tự tạo bảng `ORDER_RECORDS` lần đầu và cập nhật schema khi entity thay đổi. Không nên dùng `update` cho production; nên chuyển sang Flyway hoặc Liquibase để quản lý migration.
+| Bảng/cột | Kiểu dữ liệu | Mô tả |
+| --- | --- | --- |
+| `OUTBOX_EVENTS` | bảng | Chứa event chờ phát sang Kafka |
+| `EVENT_ID` | `VARCHAR2(36)` | Khóa chính của outbox event |
+| `AGGREGATE_TYPE` | `VARCHAR2(100)` | Loại aggregate, hiện tại là `Order` |
+| `AGGREGATE_ID` | `VARCHAR2(100)` | ID của đơn hàng |
+| `EVENT_TYPE` | `VARCHAR2(100)` | Loại event |
+| `PAYLOAD` | `CLOB` | JSON của `OrderCreatedEvent` |
+| `STATUS` | `VARCHAR2(20)` | `PENDING`, `SENT` hoặc `FAILED` |
+| `CREATED_AT` | `TIMESTAMP WITH TIME ZONE` | Thời điểm tạo event |
+| `SENT_AT` | `TIMESTAMP WITH TIME ZONE` | Thời điểm Kafka xác nhận |
+| `RETRY_COUNT` | `NUMBER` | Số lần publish thất bại |
+| `LAST_ERROR` | `VARCHAR2(1000)` | Lỗi publish gần nhất |
+
+Hibernate dùng `spring.jpa.hibernate.ddl-auto=update` nên tự tạo hai bảng lần đầu và cập nhật schema khi entity thay đổi. Không nên dùng `update` cho production; nên chuyển sang Flyway hoặc Liquibase để quản lý migration.
+
+## Luồng transactional outbox
+
+1. API nhận request và tạo `OrderCreatedEvent`.
+2. `OrderService` lưu `ORDER_RECORDS` và `OUTBOX_EVENTS` trong cùng một transaction.
+3. API trả `202 Accepted` ngay sau khi transaction commit.
+4. `OutboxEventPublisher` định kỳ lấy các event `PENDING`.
+5. `OutboxEventDispatcher` khóa row, deserialize payload và gửi Kafka với key là `orderId`.
+6. Sau khi Kafka xác nhận, row được cập nhật thành `SENT`.
+7. Nếu Kafka lỗi, `OutboxFailureRecorder` tăng `RETRY_COUNT`; event vẫn `PENDING` để retry.
+8. Khi đạt `OUTBOX_MAX_RETRIES`, trạng thái chuyển thành `FAILED`.
+
+Luồng này bảo đảm event không bị mất nếu Kafka tạm thời không sẵn sàng. Vì Kafka có thể nhận message rồi phản hồi lỗi do timeout, publisher có thể gửi lại; consumer nên idempotent theo `orderId`.
 
 ## Chạy Oracle XE
 
@@ -52,11 +79,15 @@ Các biến môi trường được hỗ trợ:
 | `ORACLE_JDBC_URL` | `jdbc:oracle:thin:@localhost:1521/XEPDB1` | JDBC URL |
 | `ORACLE_USERNAME` | `system` | Tài khoản Oracle |
 | `ORACLE_PASSWORD` | không có mặc định | Mật khẩu Oracle |
+| `OUTBOX_POLL_DELAY_MS` | `1000` | Khoảng cách giữa hai lần quét outbox |
+| `OUTBOX_BATCH_SIZE` | `100` | Số event tối đa xử lý trong một lần quét |
+| `OUTBOX_MAX_RETRIES` | `10` | Số lần retry trước khi chuyển event sang `FAILED` |
 
 Chạy service:
 
 ```bash
 ORACLE_PASSWORD=Oracle123 \
+OUTBOX_POLL_DELAY_MS=1000 \
   mvn -f order-service/pom.xml spring-boot:run
 ```
 
@@ -66,6 +97,8 @@ Nếu Oracle chạy trên máy khác hoặc container khác, đặt URL tương 
 ORACLE_JDBC_URL='jdbc:oracle:thin:@192.168.1.10:1521/XEPDB1' \
 ORACLE_USERNAME='system' \
 ORACLE_PASSWORD='Oracle123' \
+OUTBOX_BATCH_SIZE='100' \
+OUTBOX_MAX_RETRIES='10' \
   mvn -f order-service/pom.xml spring-boot:run
 ```
 
@@ -88,15 +121,16 @@ curl -X POST http://localhost:8081/api/orders \
 
 API trả `202 Accepted` và event đã lưu trong database.
 
-Truy vấn bản ghi mới nhất bằng SQL*Plus:
+Truy vấn đơn hàng và trạng thái outbox mới nhất bằng SQL*Plus:
 
 ```bash
 docker exec oracle-xe bash -lc \
-  "printf 'set pagesize 100\nset linesize 200\nselect order_id, customer_id, product_id, quantity, total_amount, created_at from order_records order by created_at desc fetch first 1 rows only;\nexit;\n' | sqlplus -S system/Oracle123@localhost:1521/XEPDB1"
+  "printf 'set pagesize 100\nset linesize 200\nselect o.order_id, o.customer_id, o.product_id, o.quantity, o.total_amount, e.status, e.retry_count, e.last_error from order_records o join outbox_events e on e.aggregate_id = o.order_id order by o.created_at desc fetch first 1 rows only;\nexit;\n' | sqlplus -S system/Oracle123@localhost:1521/XEPDB1"
 ```
 
 ## Lưu ý
 
 - Database đã có bảng `ORDERS` từ trước không được service này sử dụng. Service dùng `ORDER_RECORDS` để tránh xung đột schema.
-- Dữ liệu chỉ được commit sau khi transaction JPA hoàn tất.
-- Nếu lưu database thành công nhưng gửi Kafka thất bại, dữ liệu vẫn tồn tại trong Oracle. Với yêu cầu exactly-once giữa database và Kafka, cần bổ sung transactional outbox.
+- Order và outbox event chỉ được commit sau khi transaction JPA hoàn tất.
+- Outbox dùng `PESSIMISTIC_WRITE` khi publish để tránh hai instance xử lý cùng một event đồng thời.
+- Event `FAILED` không tự retry; cần điều tra `LAST_ERROR` và chủ động retry hoặc sửa dữ liệu.
