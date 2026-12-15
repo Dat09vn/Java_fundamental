@@ -1,5 +1,6 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.service;
 
+import com.example.kafka.orders.outbox.repository.OutboxEventRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -1,5 +1,7 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.service;
 
+import com.example.kafka.orders.outbox.domain.OutboxStatus;
+import com.example.kafka.orders.outbox.repository.OutboxEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

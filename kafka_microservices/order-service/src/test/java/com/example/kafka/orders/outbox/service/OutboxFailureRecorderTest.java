@@ -1,8 +1,11 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import com.example.kafka.orders.outbox.domain.OutboxEvent;
+import com.example.kafka.orders.outbox.domain.OutboxStatus;
+import com.example.kafka.orders.outbox.repository.OutboxEventRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;

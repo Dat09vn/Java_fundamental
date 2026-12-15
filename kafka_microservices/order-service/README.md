@@ -2,6 +2,21 @@
 
 `order-service` dùng transactional outbox để lưu đơn hàng và event `OrderCreatedEvent` trong cùng một transaction Oracle, sau đó phát event sang Kafka bằng background publisher.
 
+## Cấu trúc source
+
+```text
+src/main/java/com/example/kafka/orders/
+├── config/          # Cấu hình Kafka
+├── domain/          # Entity nghiệp vụ
+├── repository/      # Repository của Order
+├── service/         # Use case tạo đơn hàng
+├── web/             # REST controller và request DTO
+└── outbox/
+    ├── domain/      # Outbox entity và trạng thái
+    ├── repository/  # Repository truy cập outbox
+    └── service/     # Publish, dispatch và ghi nhận lỗi
+```
+
 ## Cấu trúc dữ liệu
 
 Bảng được quản lý bởi Hibernate:

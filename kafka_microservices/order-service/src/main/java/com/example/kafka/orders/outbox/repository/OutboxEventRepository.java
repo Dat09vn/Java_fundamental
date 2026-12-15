@@ -1,5 +1,7 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.repository;
 
+import com.example.kafka.orders.outbox.domain.OutboxEvent;
+import com.example.kafka.orders.outbox.domain.OutboxStatus;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;

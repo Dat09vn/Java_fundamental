@@ -1,6 +1,9 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.service;
 
 import com.example.kafka.events.OrderCreatedEvent;
+import com.example.kafka.orders.outbox.domain.OutboxEvent;
+import com.example.kafka.orders.outbox.domain.OutboxStatus;
+import com.example.kafka.orders.outbox.repository.OutboxEventRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;

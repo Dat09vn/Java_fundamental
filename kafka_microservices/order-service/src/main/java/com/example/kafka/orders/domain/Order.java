@@ -1,4 +1,4 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

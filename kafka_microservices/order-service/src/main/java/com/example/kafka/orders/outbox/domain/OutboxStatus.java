@@ -1,4 +1,4 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.outbox.domain;
 
 public enum OutboxStatus {
     PENDING,

@@ -1,6 +1,7 @@
-package com.example.kafka.orders;
+package com.example.kafka.orders.web;
 
 import com.example.kafka.events.OrderCreatedEvent;
+import com.example.kafka.orders.service.OrderService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
