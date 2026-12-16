@@ -110,7 +110,3 @@ Mong đợi:
 - Notification terminal ghi `Kafka record failed` với `attempt=1`, `attempt=2`, rồi `attempt=3`, cách nhau khoảng 1 giây.
 - Sau lần cuối, log ghi record được recover vào `orders.created-dlt`.
 - Consumer DLQ hiển thị event có key `retry-test`.
-
-## Lưu ý về topic cũ
-
-Các lần thử trước có thể đã tạo record trong `orders.created.DLT` hoặc `orders.created-dlt`. Cấu hình hiện tại chỉ gửi record mới tới `orders.created-dlt`; Kafka không tự chuyển record giữa hai topic.
