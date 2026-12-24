@@ -23,6 +23,7 @@ class OutboxFailureRecorderTest {
                 "order-1",
                 "OrderCreatedEvent",
                 new ObjectMapper().writeValueAsString(new com.example.kafka.events.OrderCreatedEvent(
+                        "event-1",
                         "order-1",
                         "customer-1",
                         "product-1",

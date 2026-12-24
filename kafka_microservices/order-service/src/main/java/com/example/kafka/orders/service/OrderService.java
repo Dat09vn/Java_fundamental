@@ -43,7 +43,9 @@ public class OrderService {
                 unitPrice.multiply(BigDecimal.valueOf(quantity)),
                 createdAt);
 
+        var eventId = UUID.randomUUID().toString();
         var event = new OrderCreatedEvent(
+                eventId,
                 order.getOrderId(),
                 order.getCustomerId(),
                 order.getProductId(),
@@ -53,7 +55,7 @@ public class OrderService {
 
         orderRepository.save(order);
         outboxEventRepository.save(new OutboxEvent(
-                UUID.randomUUID().toString(),
+                eventId,
                 "Order",
                 order.getOrderId(),
                 "OrderCreatedEvent",

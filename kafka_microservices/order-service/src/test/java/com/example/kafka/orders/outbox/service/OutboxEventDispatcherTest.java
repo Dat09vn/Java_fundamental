@@ -71,6 +71,7 @@ class OutboxEventDispatcherTest {
 
     private OrderCreatedEvent orderCreatedEvent() {
         return new OrderCreatedEvent(
+                "event-1",
                 "order-1",
                 "customer-1",
                 "product-1",

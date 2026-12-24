@@ -53,12 +53,14 @@ Hibernate dùng `spring.jpa.hibernate.ddl-auto=update` nên tự tạo hai bản
 2. `OrderService` lưu `ORDER_RECORDS` và `OUTBOX_EVENTS` trong cùng một transaction.
 3. API trả `202 Accepted` ngay sau khi transaction commit.
 4. `OutboxEventPublisher` định kỳ lấy các event `PENDING`.
-5. `OutboxEventDispatcher` khóa row, deserialize payload và gửi Kafka với key là `orderId`.
+5. `OutboxEventDispatcher` khóa row, deserialize payload và gửi Kafka với key là `orderId` trong payload.
 6. Sau khi Kafka xác nhận, row được cập nhật thành `SENT`.
 7. Nếu Kafka lỗi, `OutboxFailureRecorder` tăng `RETRY_COUNT`; event vẫn `PENDING` để retry.
 8. Khi đạt `OUTBOX_MAX_RETRIES`, trạng thái chuyển thành `FAILED`.
 
-Luồng này bảo đảm event không bị mất nếu Kafka tạm thời không sẵn sàng. Vì Kafka có thể nhận message rồi phản hồi lỗi do timeout, publisher có thể gửi lại; consumer nên idempotent theo `orderId`.
+Luồng này bảo đảm event không bị mất nếu Kafka tạm thời không sẵn sàng. Vì Kafka có thể nhận message rồi phản hồi lỗi do timeout, publisher có thể gửi lại.
+
+Kafka key `orderId` dùng để đưa các event của cùng một order vào cùng partition; nó không phải idempotency key. Consumer nên idempotent theo `eventId`, vì một order có thể có nhiều event khác nhau. Trong implementation hiện tại, `OUTBOX_EVENTS.EVENT_ID` được tạo bằng cùng UUID với `OrderCreatedEvent.eventId`, và payment-service lưu `eventId` trong `PROCESSED_EVENTS.EVENT_ID` để bỏ qua event đã xử lý. `orderId` không được dùng làm idempotency key vì các event `OrderCreatedEvent`, `OrderConfirmedEvent`, `OrderCancelledEvent`, `OrderCompletedEvent` có thể cùng một `orderId`.
 
 ## Chạy Oracle XE
 
