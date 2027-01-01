@@ -2,7 +2,6 @@ package com.example.kafka.payment;
 
 import com.example.kafka.events.OrderCreatedEvent;
 import com.example.kafka.payment.domain.PaymentRecord;
-import com.example.kafka.payment.domain.ProcessedEvent;
 import com.example.kafka.payment.repository.PaymentRecordRepository;
 import com.example.kafka.payment.repository.ProcessedEventRepository;
 import java.time.Instant;
@@ -32,7 +31,7 @@ public class OrderCreatedListener {
         if (event == null || event.eventId() == null || event.eventId().isBlank()) {
             throw new IllegalArgumentException("OrderCreatedEvent eventId must not be null or blank");
         }
-        if (processedEventRepository.existsById(event.eventId())) {
+        if (processedEventRepository.tryClaimEvent(event.eventId()) == 0) {
             LOGGER.info("Duplicate order-created event ignored: eventId={}", event.eventId());
             return;
         }
@@ -43,7 +42,6 @@ public class OrderCreatedListener {
                         event.orderId(),
                         event.totalAmount(),
                         Instant.now()));
-        processedEventRepository.save(new ProcessedEvent(event.eventId(), Instant.now()));
         LOGGER.info(
                 "Payment completed: eventId={} order={} amount={}",
                 event.eventId(),
